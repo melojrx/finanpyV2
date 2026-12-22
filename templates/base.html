@@ -71,10 +71,7 @@
     {% tailwind_css %}
 
     {# Dark mode — sempre dark (app financeiro) #}
-    <script>
-        document.documentElement.classList.add('dark');
-        try { localStorage.setItem('theme', 'dark'); } catch (e) {}
-    </script>
+    <script src="{% static 'js/theme-init.js' %}"></script>
 
     {% block extra_head %}{% endblock %}
 </head>
