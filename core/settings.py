@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -66,6 +67,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    'users.csp.AuthenticationCspReportOnlyMiddleware',
+    'users.auth_limits.AuthenticationLimitMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -89,6 +92,7 @@ TEMPLATES = [
                 'django.template.context_processors.static',
                 'django.template.context_processors.media',
                 'budgets.context_processors.budget_alerts',
+                'users.context_processors.signup_availability',
             ],
         },
     },
@@ -301,10 +305,13 @@ else:
 DEFAULT_FROM_EMAIL = 'FinanPy <noreply@finanpy.local>'
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
-# Rate limiting and security thresholds (for future implementation)
-AUTHENTICATION_RATE_LIMIT = {
-    'LOGIN_ATTEMPTS_PER_MINUTE': 5,
-    'LOGIN_ATTEMPTS_PER_HOUR': 20,
-    'PASSWORD_RESET_PER_HOUR': 5,
-    'SIGNUP_PER_HOUR': 10,
+ALLOW_SIGNUP = os.getenv("ALLOW_SIGNUP", "").strip().lower() in {"1", "true", "yes", "on"}
+AUTH_REQUIRE_TRUSTED_PROXY = False
+AUTH_TRUSTED_PROXY_NETWORKS = ()
+AUTHENTICATION_RATE_LIMITS = {
+    "users:login": 20,
+    "admin:login": 10,
+    "api-token": 20,
+    "users:password_reset": 5,
+    "users:signup": 5,
 }

@@ -7,6 +7,7 @@ and WhiteNoise serves immutable static assets from the application image.
 """
 
 import os
+from ipaddress import ip_network
 from django.core.exceptions import ImproperlyConfigured
 
 from .settings import *  # noqa: F401,F403
@@ -44,6 +45,24 @@ def env_list(name, default="", required=False):
     if required and not values:
         raise ImproperlyConfigured(f"Missing required environment variable: {name}")
     return values
+
+
+# Set only for verified ingress peers that preserve a trusted client IP header.
+AUTH_REQUIRE_TRUSTED_PROXY = env_bool("AUTH_REQUIRE_TRUSTED_PROXY")
+try:
+    AUTH_TRUSTED_PROXY_NETWORKS = tuple(
+        ip_network(value) for value in env_list("AUTH_TRUSTED_PROXY_NETWORKS")
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured("Invalid AUTH_TRUSTED_PROXY_NETWORKS") from exc
+
+if AUTH_REQUIRE_TRUSTED_PROXY and (
+    not AUTH_TRUSTED_PROXY_NETWORKS
+    or any(peer.prefixlen != peer.max_prefixlen for peer in AUTH_TRUSTED_PROXY_NETWORKS)
+):
+    raise ImproperlyConfigured(
+        "AUTH_TRUSTED_PROXY_NETWORKS must name verified individual ingress peers"
+    )
 
 
 # Core

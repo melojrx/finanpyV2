@@ -5,8 +5,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import clear_url_caches
 
 from core.secrets import env_secret
@@ -65,7 +66,7 @@ class FrontendAssetTests(SimpleTestCase):
         self.assertNotIn("@apply", generated_css)
 
 
-class MediaDeliveryTests(SimpleTestCase):
+class MediaDeliveryTests(TestCase):
     def setUp(self):
         self.media_directory = TemporaryDirectory()
         self.addCleanup(self.media_directory.cleanup)
@@ -81,7 +82,11 @@ class MediaDeliveryTests(SimpleTestCase):
         super().tearDown()
 
     def test_serves_media_in_production_when_enabled(self):
-        avatar = Path(self.media_directory.name) / "avatars/test/avatar.png"
+        owner = get_user_model().objects.create_user(email="owner@example.test")
+        owner.profile.avatar = "avatars/test/avatar.png"
+        owner.profile.save(update_fields=["avatar"])
+        self.client.force_login(owner)
+        avatar = Path(self.media_directory.name) / owner.profile.avatar.name
         avatar.parent.mkdir(parents=True)
         avatar.write_bytes(b"avatar-content")
 

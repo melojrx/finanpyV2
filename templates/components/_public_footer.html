@@ -21,7 +21,9 @@
             <h3 class="text-white font-semibold mb-3">Conta</h3>
             <ul class="space-y-2 text-gray-400">
                 <li><a href="{% url 'users:login' %}" class="hover:text-white">Entrar</a></li>
+                {% if allow_signup %}
                 <li><a href="{% url 'users:signup' %}" class="hover:text-white">Criar conta</a></li>
+                {% endif %}
             </ul>
         </div>
     </div>

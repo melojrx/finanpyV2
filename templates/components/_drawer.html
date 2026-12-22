@@ -129,12 +129,14 @@
                         Entrar
                     </a>
                 </li>
+                {% if allow_signup %}
                 <li>
                     <a href="{% url 'users:signup' %}"
                        class="flex items-center justify-center px-3 py-3 min-h-[44px] rounded-xl bg-primary-700 hover:bg-primary-600 text-white text-sm font-semibold transition">
                         Criar conta
                     </a>
                 </li>
+                {% endif %}
             </ul>
         {% endif %}
     </nav>

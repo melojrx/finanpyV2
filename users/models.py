@@ -113,3 +113,11 @@ class User(AbstractUser):
             self.username = username
             
         super().save(*args, **kwargs)
+
+
+class AuthenticationWindow(models.Model):
+    """A short-lived counter for one authentication route and client address."""
+
+    key = models.CharField(max_length=64, primary_key=True)
+    expires_at = models.PositiveBigIntegerField(db_index=True)
+    attempts = models.PositiveIntegerField(default=1)

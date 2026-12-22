@@ -3,7 +3,7 @@ Authentication views for the Finanpy financial management system.
 
 This module implements secure authentication views following Django security best practices:
 - CSRF protection on all forms
-- Rate limiting through session management
+- Shared authentication rate limits
 - Secure password handling
 - Audit logging for security events
 - User data isolation and access controls
@@ -28,7 +28,6 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.conf import settings
-import ipaddress
 import json
 from datetime import date, timedelta
 from decimal import Decimal
@@ -46,7 +45,6 @@ class SecureLoginView(LoginView):
     - Email-based login
     - Rate limiting protection
     - Audit logging
-    - IP address tracking
     - Session security
     """
     template_name = 'registration/login.html'
@@ -72,13 +70,8 @@ class SecureLoginView(LoginView):
         """Handle successful login with audit logging."""
         user = form.get_user()
         
-        # Log successful login
-        self._log_security_event(
-            'login_success',
-            user=user,
-            message=f"Successful login for user {user.email}"
-        )
-        
+        logger.info("auth.login_success user_id=%s", user.pk)
+
         # Update last login timestamp (Django does this automatically, but we ensure it)
         user.last_login = timezone.now()
         user.save(update_fields=['last_login'])
@@ -99,15 +92,8 @@ class SecureLoginView(LoginView):
     
     def form_invalid(self, form):
         """Handle failed login with audit logging."""
-        username = form.data.get('username', 'unknown')
-        
-        # Log failed login attempt
-        self._log_security_event(
-            'login_failed',
-            username=username,
-            message=f"Failed login attempt for email: {username}"
-        )
-        
+        logger.warning("auth.login_failed")
+
         # Add error message
         messages.error(
             self.request,
@@ -116,35 +102,6 @@ class SecureLoginView(LoginView):
         
         return super().form_invalid(form)
     
-    def _log_security_event(self, event_type: str, user=None, username=None, message: str = ''):
-        """Log security events with request context."""
-        ip_address = self._get_client_ip()
-        user_agent = self.request.META.get('HTTP_USER_AGENT', 'Unknown')
-        
-        logger.warning(
-            f"Security Event: {event_type} | "
-            f"IP: {ip_address} | "
-            f"User: {user.email if user else username or 'N/A'} | "
-            f"User-Agent: {user_agent} | "
-            f"Message: {message}"
-        )
-    
-    def _get_client_ip(self) -> str:
-        """Get client IP address with proxy support."""
-        x_forwarded_for = self.request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            # Take the first IP in case of multiple proxies
-            ip = x_forwarded_for.split(',')[0].strip()
-        else:
-            ip = self.request.META.get('REMOTE_ADDR', 'Unknown')
-        
-        # Validate IP address
-        try:
-            ipaddress.ip_address(ip)
-            return ip
-        except ValueError:
-            return 'Invalid'
-
 
 class SecureLogoutView(LogoutView):
     """
@@ -165,32 +122,13 @@ class SecureLogoutView(LogoutView):
         
         # Only require authentication for authenticated users
         if request.user.is_authenticated:
-            # Log logout event
-            logger.info(
-                f"User logout: {request.user.email} | "
-                f"IP: {self._get_client_ip(request)} | "
-                f"Session key: {request.session.session_key}"
-            )
-            
+            logger.info("auth.logout user_id=%s", request.user.pk)
+
             # Add logout message
             messages.info(request, 'Você foi desconectado com sucesso.')
         
         return super().dispatch(request, *args, **kwargs)
     
-    def _get_client_ip(self, request) -> str:
-        """Get client IP address."""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0].strip()
-        else:
-            ip = request.META.get('REMOTE_ADDR', 'Unknown')
-        
-        try:
-            ipaddress.ip_address(ip)
-            return ip
-        except ValueError:
-            return 'Invalid'
-
 
 class SecureSignUpView(SuccessMessageMixin, CreateView):
     """
@@ -226,21 +164,10 @@ class SecureSignUpView(SuccessMessageMixin, CreateView):
                 # Create user account
                 response = super().form_valid(form)
                 
-                # Log successful registration
-                logger.info(
-                    f"User registration: {self.object.email} | "
-                    f"Username: {self.object.username} | "
-                    f"IP: {self._get_client_ip()}"
-                )
-                
+                logger.info("auth.signup_success user_id=%s", self.object.pk)
                 return response
-        except Exception as e:
-            # Log registration error
-            logger.error(
-                f"Registration error: {str(e)} | "
-                f"Email: {form.cleaned_data.get('email', 'N/A')} | "
-                f"IP: {self._get_client_ip()}"
-            )
+        except Exception:
+            logger.error("auth.signup_error")
             messages.error(
                 self.request,
                 'Erro ao criar conta. Tente novamente.'
@@ -249,31 +176,8 @@ class SecureSignUpView(SuccessMessageMixin, CreateView):
     
     def form_invalid(self, form):
         """Handle failed registration with error logging."""
-        email = form.data.get('email', 'unknown')
-        
-        # Log failed registration attempt
-        logger.warning(
-            f"Failed registration attempt | "
-            f"Email: {email} | "
-            f"IP: {self._get_client_ip()} | "
-            f"Errors: {form.errors}"
-        )
-        
+        logger.warning("auth.signup_failed")
         return super().form_invalid(form)
-    
-    def _get_client_ip(self) -> str:
-        """Get client IP address."""
-        x_forwarded_for = self.request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0].strip()
-        else:
-            ip = self.request.META.get('REMOTE_ADDR', 'Unknown')
-        
-        try:
-            ipaddress.ip_address(ip)
-            return ip
-        except ValueError:
-            return 'Invalid'
 
 
 class SecurePasswordResetView(PasswordResetView):
@@ -289,23 +193,8 @@ class SecurePasswordResetView(PasswordResetView):
     
     def form_valid(self, form):
         """Handle password reset request with audit logging."""
-        email = form.cleaned_data['email']
-        
-        # Check if user exists (without revealing this information)
-        try:
-            user = User.objects.get(email=email)
-            user_exists = True
-        except User.DoesNotExist:
-            user_exists = False
-        
-        # Log password reset request (always log, regardless of user existence)
-        logger.info(
-            f"Password reset requested | "
-            f"Email: {email} | "
-            f"User exists: {user_exists} | "
-            f"IP: {self._get_client_ip()}"
-        )
-        
+        logger.info("auth.password_reset_requested")
+
         # Always show success message for security (don't reveal if email exists)
         messages.success(
             self.request,
@@ -314,20 +203,6 @@ class SecurePasswordResetView(PasswordResetView):
         
         return super().form_valid(form)
     
-    def _get_client_ip(self) -> str:
-        """Get client IP address."""
-        x_forwarded_for = self.request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0].strip()
-        else:
-            ip = self.request.META.get('REMOTE_ADDR', 'Unknown')
-        
-        try:
-            ipaddress.ip_address(ip)
-            return ip
-        except ValueError:
-            return 'Invalid'
-
 
 def _format_brl(value: Decimal) -> str:
     """Format a Decimal as Brazilian Real (e.g. R$ 1.234,56)."""

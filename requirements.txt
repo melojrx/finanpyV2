@@ -2,14 +2,14 @@ argon2-cffi==25.1.0
 argon2-cffi-bindings==25.1.0
 asgiref==3.9.1
 cffi==1.17.1
-Django==5.2.5
-djangorestframework==3.16.0
+Django==5.2.20
+djangorestframework==3.18.3
 gunicorn==23.0.0
-Pillow==11.3.0
+Pillow==13.0.0
 psycopg[binary]==3.2.10
 whitenoise==6.11.0
 pycparser==2.22
-sqlparse==0.5.3
+sqlparse==0.6.1
 
 # Mobile-First / PWA (Sprint 8 - Mobile-First Architecture)
 # Substitui o TailwindCSS via CDN por build local integrado ao Django.
@@ -18,6 +18,6 @@ sqlparse==0.5.3
 django-tailwind[reload]==3.8.0
 
 # Testing (M7 — Polimento)
-pytest==8.3.4
-pytest-playwright==0.6.2
+pytest==9.0.3
+pytest-playwright==0.10.0
 axe-playwright-python==0.1.5
