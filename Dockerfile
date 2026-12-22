@@ -30,9 +30,26 @@ RUN npm run build
 
 
 # =============================================================================
-# Stage 2 — Imagem de runtime (Python + Gunicorn)
+# Dependências nativas para os formatos de avatar (JPEG, PNG e WebP)
 # =============================================================================
-FROM python:3.13-slim
+FROM python:3.13-slim AS python-base
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 libwebpdemux2 libwebpmux3 zlib1g \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM python-base AS python-build
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev libjpeg62-turbo-dev libwebp-dev zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt /build/requirements.txt
+RUN pip install --no-cache-dir --prefix=/install -r /build/requirements.txt \
+    && PYTHONPATH=/install/lib/python3.13/site-packages python -c \
+       "from PIL import features; assert all(features.check(name) for name in ('jpg', 'zlib', 'webp'))"
+
+FROM python-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -43,9 +60,7 @@ WORKDIR /app
 RUN addgroup --system app \
     && adduser --system --ingroup app app
 
-COPY requirements.txt /app/requirements.txt
-RUN pip install --upgrade pip \
-    && pip install -r /app/requirements.txt
+COPY --from=python-build /install/ /usr/local/
 
 COPY . /app
 

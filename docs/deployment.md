@@ -59,6 +59,19 @@ o wrapper manualmente em paralelo. Em falha, registre run, commit, digest,
 estado de `finanpy_migrate` e `finanpy_web`, então inspecione os logs do
 serviço afetado. O controlador não reverte banco nem remove volumes.
 
+Enquanto o PyPI não publicar uma versão corrigida para a CVE-2026-137940,
+o build usa o código oficial corrigido do Pillow, fixado por commit e
+SHA-256. A compilação exige bibliotecas de desenvolvimento JPEG, zlib e
+WebP e um compilador C. A imagem de execução carrega somente as bibliotecas
+de runtime para esses formatos.
+
+`python scripts/audit-python-dependencies.py` exige o artefato corrigido
+instalado e audita as dependências com o catálogo do PyPI. Para Pillow,
+usa 13.0.0 como base e exclui exclusivamente o aviso corrigido pela
+revisão fixada. Quando sair a release com o patch, fixe sua versão em
+`requirements.txt`, restaure `pip-audit -r requirements.txt` no CI e
+remova o script e a compilação temporária do Pillow.
+
 O runner usa o serviço systemd `actions.runner.finanpy.service` e pode executar
 somente `/usr/local/sbin/deploy-finanpy-release` com o checkout autorizado.
 Esse wrapper materializa a release por digest em `/srv/finanpy/releases/` e
