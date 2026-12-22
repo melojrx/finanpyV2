@@ -1,14 +1,43 @@
-# Deploy em VPS Ubuntu com Docker Compose
+# Deploy do FinanPy no Homelab
 
-> O deploy da VPS descrito neste documento é a contingência atual. Para a
-> migração e a nova produção em `finanpy.com.br`, use o desenho e o plano em
-> `docs/superpowers/specs/2026-09-14-finanpy-homelab-migration-design.md` e
-> `docs/superpowers/plans/2026-09-14-finanpy-homelab-automated-deploy.md`.
+A produção atual roda em Docker Swarm no homelab. A antiga VPS foi
+desativada. As instruções de Docker Compose na VPS neste documento são
+históricas. O desenho vigente está em
+[deploy automatizado](superpowers/specs/2026-09-14-finanpy-homelab-automated-deploy-design.md).
 
-Este guia descreve o deploy de produção atual do FinanPy usando Docker Compose,
-PostgreSQL, Gunicorn e Nginx no host. O objetivo é ser simples, reproduzível e
-adequado para uma VPS Ubuntu sem adicionar Redis, Celery, S3 ou Sentry antes da
-hora.
+## Autenticação e borda
+
+- `ALLOW_SIGNUP=false` fecha o cadastro público. Provisionar contas pelo
+  admin autorizado ou pelo comando administrativo.
+- O deploy exige `AUTH_TRUSTED_PROXY_NETWORKS` antes de alterar serviços.
+  Informe somente os peers efetivos do Traefik vistos pelo Django, com
+  CIDRs individuais `/32` ou `/128`. O web do Swarm recusa POSTs de
+  autenticação sem peer confiável e `CF-Connecting-IP` válido. Em IPv6,
+  o limite agrupa endereços por `/64`.
+- A rede `edge` é compartilhada. Antes da promoção, confirme em homologação
+  que somente o Tunnel alcança as rotas públicas do Finanpy pelo Traefik,
+  ou restrinja a origem no Traefik se houver outro caminho. Confirme que
+  o cabeçalho de cliente vem da borda, que dois clientes reais têm
+  contadores independentes e que GETs de saúde continuam acessíveis.
+  Revalide os peers após mudanças na topologia do proxy.
+- Para os dois hosts (`finanpy.com.br` e `www.finanpy.com.br`), configurar
+  redirecionamento HTTP → HTTPS na borda e Cloudflare Access com MFA em
+  `/admin` e subcaminhos. Após aprovação, usar cliente sem HSTS em cache
+  para verificar Location, caminho, query, ausência de loop e readiness.
+- O CSP de autenticação e admin começa em modo de observação. Conferir
+  o console em desktop e mobile e corrigir recursos sinalizados antes
+  de ativar bloqueio. Testar login, recuperação, admin e instalação PWA.
+- Inspecionar a configuração do SMTP sem exibir valores. Validar entrega
+  com caixa autorizada antes de dar a recuperação por comprovada.
+
+## Evidência de backup e promoção
+
+Conferir data, inventário, retenção e destino da última cópia de banco e
+mídia. Em um ambiente isolado, restaurar as duas partes, comparar com o
+inventário e registrar tempo e resultado. A cópia operacional só fica
+comprovada depois de um ensaio atual. Diagnosticar promoção com o estado
+da migration e do serviço web, digest da task, saúde e readiness. Evitar
+reiniciar ou invocar o wrapper manualmente enquanto o runner estiver ativo.
 
 ## Ensaio privado no Homelab
 
