@@ -306,6 +306,7 @@ DEFAULT_FROM_EMAIL = 'FinanPy <noreply@finanpy.local>'
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 ALLOW_SIGNUP = os.getenv("ALLOW_SIGNUP", "").strip().lower() in {"1", "true", "yes", "on"}
+ENABLE_DJANGO_ADMIN = True
 AUTH_REQUIRE_TRUSTED_PROXY = False
 AUTH_TRUSTED_PROXY_NETWORKS = ()
 AUTHENTICATION_RATE_LIMITS = {

@@ -9,21 +9,23 @@ históricas. O desenho vigente está em
 
 - `ALLOW_SIGNUP=false` fecha o cadastro público. Provisionar contas pelo
   admin autorizado ou pelo comando administrativo.
-- O deploy exige `AUTH_TRUSTED_PROXY_NETWORKS` antes de alterar serviços.
-  Informe somente os peers efetivos do Traefik vistos pelo Django, com
-  CIDRs individuais `/32` ou `/128`. O web do Swarm recusa POSTs de
-  autenticação sem peer confiável e `CF-Connecting-IP` válido. Em IPv6,
-  o limite agrupa endereços por `/64`.
-- A rede `edge` é compartilhada. Antes da promoção, confirme em homologação
-  que somente o Tunnel alcança as rotas públicas do Finanpy pelo Traefik,
-  ou restrinja a origem no Traefik se houver outro caminho. Confirme que
-  o cabeçalho de cliente vem da borda, que dois clientes reais têm
-  contadores independentes e que GETs de saúde continuam acessíveis.
-  Revalide os peers após mudanças na topologia do proxy.
-- Para os dois hosts (`finanpy.com.br` e `www.finanpy.com.br`), configurar
-  redirecionamento HTTP → HTTPS na borda e Cloudflare Access com MFA em
-  `/admin` e subcaminhos. Após aprovação, usar cliente sem HSTS em cache
-  para verificar Location, caminho, query, ausência de loop e readiness.
+- O controlador descobre os endereços individuais das tasks IPv4 do
+  `urbanlive-edge_traefik` e do `finanpy-edge_cloudflared` na rede `edge`.
+  O Tunnel resolve o destino `traefik` diretamente para a task do Traefik.
+  O VIP do Swarm mascara a origem com um endereço compartilhado e não
+  serve para a lista de permissão. O Traefik só aceita conexões da task do
+  Tunnel nas rotas do FinanPy. O Django só aceita os IPs de cliente do
+  Cloudflare quando o peer é o Traefik detectado. Em IPv6, o limite agrupa
+  clientes por `/64`.
+- Depois de substituir qualquer uma dessas tasks, refaça a promoção para
+  atualizar os endereços. O controlador verifica prontidão externa e pode
+  reverter o web se a rota não voltar.
+- Para `finanpy.com.br` e `www.finanpy.com.br`, o Traefik usa o esquema que
+  o Cloudflare envia em `CF-Visitor` pelo Tunnel para redirecionar HTTP a
+  HTTPS. Verifique Location, caminho e query com um cliente sem HSTS em cache.
+- O admin Django responde 404 em produção por padrão. Só habilite
+  `ENABLE_DJANGO_ADMIN=true` depois de verificar Cloudflare Access com MFA
+  em `/admin` e seus subcaminhos nos dois hosts.
 - O CSP de autenticação e admin começa em modo de observação. Conferir
   o console em desktop e mobile e corrigir recursos sinalizados antes
   de ativar bloqueio. Testar login, recuperação, admin e instalação PWA.

@@ -13,8 +13,15 @@ services:
       - finanpy_cloudflared_tunnel_token
     networks:
       - edge
+    # Resolve the Tunnel's origin directly, bypassing the shared Swarm VIP.
+    extra_hosts:
+      - "traefik:${FINANPY_TRAEFIK_ADDRESS:?set the current Traefik edge task address}"
     deploy:
       replicas: 1
+      update_config:
+        order: start-first
+        monitor: 15s
+        failure_action: rollback
       placement:
         constraints:
           - node.hostname == homelab

@@ -34,6 +34,16 @@ class SignupSecurityTests(TestCase):
         self.assertContains(client.get(reverse("home")), f'href="{signup}"')
         self.assertEqual(client.post(signup).status_code, 403)
 
+    @override_settings(ENABLE_DJANGO_ADMIN=False)
+    def test_disabled_admin_blocks_index_login_and_post(self):
+        client = Client(enforce_csrf_checks=True)
+        for route in ("admin:index", "admin:login"):
+            with self.subTest(route=route):
+                url = reverse(route)
+                for response in (client.get(url), client.post(url)):
+                    self.assertEqual(response.status_code, 404)
+                    self.assertIn("no-store", response["Cache-Control"])
+
 
 @override_settings(
     ALLOW_SIGNUP=True,

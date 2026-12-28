@@ -67,6 +67,7 @@ if AUTH_REQUIRE_TRUSTED_PROXY and (
 
 # Core
 DEBUG = False
+ENABLE_DJANGO_ADMIN = env_bool("ENABLE_DJANGO_ADMIN")
 SECRET_KEY = env_secret("SECRET_KEY", required=True)
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", required=True)
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")

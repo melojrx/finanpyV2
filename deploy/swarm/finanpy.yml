@@ -70,6 +70,7 @@ services:
       SESSION_COOKIE_DOMAIN: ${SESSION_COOKIE_DOMAIN:-.finanpy.com.br}
       CSRF_COOKIE_DOMAIN: ${CSRF_COOKIE_DOMAIN:-.finanpy.com.br}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+      ENABLE_DJANGO_ADMIN: ${ENABLE_DJANGO_ADMIN:-false}
       AUTH_REQUIRE_TRUSTED_PROXY: "true"
       AUTH_TRUSTED_PROXY_NETWORKS: ${AUTH_TRUSTED_PROXY_NETWORKS:?set verified Traefik peers}
       SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-true}
@@ -115,10 +116,16 @@ services:
       labels:
         - traefik.enable=true
         - traefik.docker.network=edge
-        - traefik.http.routers.finanpy.rule=Host(`finanpy.com.br`) || Host(`www.finanpy.com.br`)
+        - 'traefik.http.routers.finanpy.rule=(Host(`finanpy.com.br`) || Host(`www.finanpy.com.br`)) && HeaderRegexp(`CF-Visitor`, `^[{][[:space:]]*"scheme"[[:space:]]*:[[:space:]]*"https"[[:space:]]*[}]$$`)'
         - traefik.http.routers.finanpy.entrypoints=web
+        - traefik.http.routers.finanpy.middlewares=finanpy-tunnel-only,finanpy-forwarded-https
+        - 'traefik.http.routers.finanpy-http.rule=(Host(`finanpy.com.br`) || Host(`www.finanpy.com.br`)) && HeaderRegexp(`CF-Visitor`, `^[{][[:space:]]*"scheme"[[:space:]]*:[[:space:]]*"http"[[:space:]]*[}]$$`)'
+        - traefik.http.routers.finanpy-http.entrypoints=web
+        - traefik.http.routers.finanpy-http.middlewares=finanpy-tunnel-only,finanpy-redirect-https
+        - traefik.http.middlewares.finanpy-tunnel-only.ipallowlist.sourcerange=${FINANPY_TUNNEL_NETWORK:?set the current Tunnel edge task address}
+        - traefik.http.middlewares.finanpy-redirect-https.redirectscheme.scheme=https
+        - traefik.http.middlewares.finanpy-redirect-https.redirectscheme.permanent=true
         - traefik.http.middlewares.finanpy-forwarded-https.headers.customrequestheaders.X-Forwarded-Proto=https
-        - traefik.http.routers.finanpy.middlewares=finanpy-forwarded-https
         - traefik.http.services.finanpy.loadbalancer.server.port=8000
 
 volumes:

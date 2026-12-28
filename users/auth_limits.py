@@ -70,6 +70,11 @@ class AuthenticationLimitMiddleware:
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         route = request.resolver_match.view_name
+        if request.resolver_match.app_name == "admin" and not settings.ENABLE_DJANGO_ADMIN:
+            response = HttpResponseNotFound()
+            add_never_cache_headers(response)
+            return response
+
         if route == "users:signup" and not settings.ALLOW_SIGNUP:
             response = HttpResponseNotFound("Cadastro indisponível.")
             add_never_cache_headers(response)

@@ -67,6 +67,8 @@ for required_secret in finanpy_django_secret_key finanpy_postgres_password finan
   }
 done
 
+# The bootstrap override keeps web at zero replicas until deploy-stack verifies the peers.
+AUTH_TRUSTED_PROXY_NETWORKS=127.0.0.1/32 FINANPY_TUNNEL_NETWORK=127.0.0.1/32 \
 docker stack deploy --with-registry-auth --resolve-image always \
   -c "$stack_file" -c "$bootstrap_file" finanpy
 
@@ -131,4 +133,4 @@ SQL
 "$release_directory/scripts/homelab/verify-rehearsal.sh" \
   "$source_inventory" "$target_inventory" "$source_media" "$media_path"
 
-"$release_directory/scripts/homelab/deploy-stack.sh" "$release_directory" "$FINANPY_IMAGE"
+"$release_directory/scripts/homelab/deploy-stack.sh" "$release_directory" "$FINANPY_IMAGE" --private-rehearsal
